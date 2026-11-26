@@ -1,0 +1,1940 @@
+openapi: 3.1.0
+info:
+  title: VidaQR API
+  version: 1.0.0
+  description: >
+    Contrato OpenAPI 3.1 para VidaQR (ficha médica de emergencia con QR).
+    Cumple con minimización de datos, cifrado de campos sensibles y LOPDP Ecuador.
+    Producto: una persona, una ficha y un QR; casco, cartera, auto, moto y fondo
+    son formatos de descarga del mismo enlace. Las colecciones QR se conservan
+    por compatibilidad y no se presentan en la interfaz principal.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Desarrollo local
+  - url: https://api.vida.qr/api/v1
+    description: Producción
+
+tags:
+  - name: Auth
+  - name: Sesiones y 2FA
+  - name: Cuenta y Ajustes
+  - name: Fichas
+  - name: Privacidad
+  - name: Contactos
+  - name: QR
+  - name: Ficha Pública
+  - name: Historial y Notificaciones
+  - name: IA
+  - name: Simulacro
+  - name: Piloto
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: vidaqr_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: INVALID_CREDENTIALS
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+
+    Usuario:
+      type: object
+      required: [id, nombre, correo, verificado]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        correo:
+          type: string
+          format: email
+        verificado:
+          type: boolean
+        dosFactoresActivo:
+          type: boolean
+
+    Alergia:
+      type: object
+      required: [nombre, gravedad, grave]
+      properties:
+        nombre:
+          type: string
+        reaccion:
+          type: string
+        gravedad:
+          type: string
+          enum: [leve, moderada, grave]
+        grave:
+          type: boolean
+
+    Medicamento:
+      type: object
+      required: [nombre]
+      properties:
+        nombre:
+          type: string
+        dosis:
+          type: string
+        frecuencia:
+          type: string
+
+    DispositivoMedico:
+      type: object
+      required: [nombre, tipo]
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+          example: Marcapasos bicameral
+        tipo:
+          type: string
+          example: cardiaco
+        ubicacion:
+          type: string
+        notas:
+          type: string
+
+    CodigoAccesoContacto:
+      type: object
+      required: [caducidad, creadoEn, revocado]
+      properties:
+        codigoMascarado:
+          type: string
+          example: VQ7K****
+        caducidad:
+          type: string
+          enum: [7d, 30d, sin_caducidad]
+        creadoEn:
+          type: string
+          format: date-time
+        ultimoUso:
+          type: string
+          format: date-time
+          nullable: true
+        revocado:
+          type: boolean
+
+    ContactoEmergencia:
+      type: object
+      required: [nombre, parentesco, telefono]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ordenPrioridad:
+          type: integer
+          minimum: 1
+          maximum: 3
+        nombre:
+          type: string
+        parentesco:
+          type: string
+        telefono:
+          type: string
+        canalTipo:
+          type: string
+          enum: [telegram, correo]
+        telegramOCorreo:
+          type: string
+        canalEstado:
+          type: string
+          enum: [pendiente, vinculado]
+        consentimientoEstado:
+          type: string
+          enum: [pendiente, aceptado, rechazado]
+        codigoAcceso:
+          $ref: '#/components/schemas/CodigoAccesoContacto'
+
+    Seguro:
+      type: object
+      required: [aseguradora, poliza, declarado]
+      properties:
+        aseguradora:
+          type: string
+        poliza:
+          type: string
+        declarado:
+          type: boolean
+
+    Ficha:
+      type: object
+      required: [id, nombre, tipoSangre, alergias, medicamentos, condiciones, contactosEmergencia, seguroMedico, actualizadaEn, proximaRevisionEnMeses]
+      properties:
+        id:
+          type: string
+        esPrincipal:
+          type: boolean
+        parentescoTitular:
+          type: string
+          example: Titular
+        nombre:
+          type: string
+        edad:
+          type: integer
+          minimum: 0
+          maximum: 130
+          nullable: true
+          description: Edad calculada en el backend; no se conserva la fecha de nacimiento.
+        edadCalculadaEn:
+          type: string
+          format: date
+          nullable: true
+          description: Fecha local de referencia usada para calcular la edad importada.
+        tipoSangre:
+          type: string
+        alergias:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alergia'
+        medicamentos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Medicamento'
+        condiciones:
+          type: array
+          items:
+            type: string
+        dispositivosMedicos:
+          type: array
+          items:
+            $ref: '#/components/schemas/DispositivoMedico'
+        donanteOrganos:
+          type: string
+          enum: [si, no, no_especificado]
+        instruccionesRescatista:
+          type: string
+          maxLength: 500
+        contactosEmergencia:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/ContactoEmergencia'
+        seguroMedico:
+          $ref: '#/components/schemas/Seguro'
+        actualizadaEn:
+          type: string
+        proximaRevisionEnMeses:
+          type: integer
+          enum: [3, 6, 12]
+
+    CampoPrivacidadConfig:
+      type: object
+      required: [key, titulo, visible]
+      properties:
+        key:
+          type: string
+          enum:
+            - tipoSangre
+            - alergias
+            - medicamentos
+            - condiciones
+            - contactoEmergencia
+            - seguroMedico
+            - dispositivosMedicos
+            - donanteOrganos
+            - instruccionesRescatista
+        titulo:
+          type: string
+        subtitulo:
+          type: string
+        visible:
+          type: boolean
+        soloConCodigo:
+          type: boolean
+
+    ConfigPrivacidad:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/CampoPrivacidadConfig'
+
+    ConsultaCedulaRequest:
+      type: object
+      additionalProperties: false
+      required: [cedula, consentimientoConsulta]
+      properties:
+        cedula:
+          type: string
+          minLength: 10
+          maxLength: 10
+          pattern: '^\d{10}$'
+          description: Se transmite al proveedor para esta consulta y no se almacena ni se devuelve.
+        consentimientoConsulta:
+          type: boolean
+          const: true
+          description: Consentimiento explícito para enviar la cédula al proveedor externo.
+
+    IdentidadBasica:
+      type: object
+      additionalProperties: false
+      required: [nombre, edad]
+      properties:
+        nombre:
+          type: string
+          minLength: 2
+          maxLength: 120
+        edad:
+          type: integer
+          minimum: 0
+          maximum: 130
+
+    VistaPreviaIdentidadBasica:
+      type: object
+      additionalProperties: false
+      required: [vistaPrevia]
+      properties:
+        vistaPrevia:
+          $ref: '#/components/schemas/IdentidadBasica'
+
+    QrCodigo:
+      type: object
+      required: [id, code, shortUrl, fullUrl, activo, generadoEn]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fichaId:
+          type: string
+        code:
+          type: string
+        etiqueta:
+          type: string
+          example: Casco moto
+        plantillaSticker:
+          type: string
+          enum: [parabrisas, casco, billetera, celular]
+        shortUrl:
+          type: string
+        fullUrl:
+          type: string
+        activo:
+          type: boolean
+        generadoEn:
+          type: string
+          format: date-time
+
+    RegistroAcceso:
+      type: object
+      required: [id, fecha, hora, ubicacionAproximada, dispositivo, medio]
+      properties:
+        id:
+          type: string
+        qrId:
+          type: string
+        tipoEvento:
+          type: string
+          enum: [escaneo, qr_desactivado, qr_regenerado, codigo_verificado]
+        esSimulacro:
+          type: boolean
+        fecha:
+          type: string
+        hora:
+          type: string
+        ubicacionAproximada:
+          type: string
+        dispositivo:
+          type: string
+        medio:
+          type: string
+          enum: [qr, nfc, enlace]
+
+    AjustesUsuario:
+      type: object
+      required: [notificarEscaneo, recordatorioRevisionMeses, idioma]
+      properties:
+        notificarEscaneo:
+          type: boolean
+        recordatorioRevisionMeses:
+          type: integer
+          enum: [3, 6, 12]
+        idioma:
+          type: string
+          enum: [es-EC, en]
+
+    StructuredExtraction:
+      type: object
+      required: [reply]
+      properties:
+        reply:
+          type: string
+        requiereConfirmacion:
+          type: boolean
+        preguntaAclaracion:
+          type: string
+        propuestaActualizacion:
+          type: object
+          required: [accion, entidad, nombre]
+          properties:
+            accion:
+              type: string
+              enum: [agregar, quitar, cambiar]
+            entidad:
+              type: string
+              enum: [alergia, medicamento, contacto]
+            nombre:
+              type: string
+            antes:
+              type: string
+            despues:
+              type: string
+            dosis:
+              type: string
+            frecuencia:
+              type: string
+        nombre:
+          type: string
+        tipoSangre:
+          type: string
+        alergias:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alergia'
+        medicamentos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Medicamento'
+        condiciones:
+          type: array
+          items:
+            type: string
+        contacto:
+          $ref: '#/components/schemas/ContactoEmergencia'
+        seguro:
+          $ref: '#/components/schemas/Seguro'
+        asksReactionForMedicationAllergy:
+          type: string
+
+paths:
+  /publico/e/{token}:
+    get:
+      tags: [Ficha Pública]
+      summary: Consultar ficha pública y registrar el medio de acceso
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+        - name: m
+          in: query
+          description: n para NFC, l para enlace, q para QR. Si falta, se registra QR.
+          schema: { type: string, enum: [n, l, q] }
+        - name: lang
+          in: query
+          schema: { type: string, enum: [es, en] }
+        - name: simulacro
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Ficha pública; respuesta no cacheable }
+        '400': { description: Medio de acceso no válido }
+        '404': { description: Ficha no encontrada }
+
+  /perfiles/{perfilId}/cedula/consultar:
+    post:
+      tags: [Fichas]
+      summary: Consultar cédula para obtener nombre y edad
+      description: >
+        Envía la cédula al proveedor únicamente con consentimiento explícito.
+        El servidor calcula edad a partir de la fecha de nacimiento, descarta
+        la fecha y todos los campos no permitidos del proveedor y no persiste
+        datos en la ficha. No registrar cuerpos de solicitud/respuesta.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultaCedulaRequest'
+      responses:
+        '200':
+          description: Vista previa mínima; no se modifica la ficha.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VistaPreviaIdentidadBasica'
+        '400':
+          description: Solicitud o respuesta de proveedor inválida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Sesión requerida.
+        '403':
+          description: Sin acceso al perfil o sin consentimiento.
+        '404':
+          description: Perfil no encontrado.
+        '429':
+          description: Límite de consultas excedido.
+        '502':
+          description: Proveedor de consulta no disponible.
+
+  /perfiles/{perfilId}/identidad-basica:
+    put:
+      tags: [Fichas]
+      summary: Importar los datos básicos confirmados a la ficha
+      description: >
+        Guarda el nombre cifrado y la edad confirmada, con fecha de cálculo.
+        No acepta ni guarda cédula, fecha de nacimiento ni la respuesta cruda.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentidadBasica'
+      responses:
+        '200':
+          description: Datos básicos importados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentidadBasica'
+        '400':
+          description: Datos básicos inválidos.
+        '401':
+          description: Sesión requerida.
+        '403':
+          description: Sin acceso al perfil.
+        '404':
+          description: Perfil no encontrado.
+
+  /perfiles/{perfilId}/cedula/consentimiento:
+    delete:
+      tags: [Fichas]
+      summary: Revocar consentimiento de consultas de cédula
+      description: Registra la revocación e impide consultas futuras para este perfil.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Consentimiento revocado.
+        '401':
+          description: Sesión requerida.
+        '403':
+          description: Sin acceso al perfil.
+        '404':
+          description: Perfil no encontrado.
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar nueva cuenta con consentimiento informado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, correo, password, consentimiento]
+              properties:
+                nombre:
+                  type: string
+                correo:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                consentimiento:
+                  type: object
+                  required: [accepted, version]
+                  properties:
+                    accepted:
+                      type: boolean
+                    version:
+                      type: string
+      responses:
+        '201':
+          description: Usuario creado, OTP enviado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  usuario:
+                    $ref: '#/components/schemas/Usuario'
+        '409':
+          description: Correo ya registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión con correo y contraseña
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, password]
+              properties:
+                correo:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Sesión iniciada o desafío 2FA requerido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requires2fa:
+                    type: boolean
+                  challengeToken:
+                    type: string
+                  usuario:
+                    $ref: '#/components/schemas/Usuario'
+        '401':
+          description: Credenciales inválidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /auth/google:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión o registrarse con Google
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken:
+                  type: string
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  usuario:
+                    $ref: '#/components/schemas/Usuario'
+                  hasSavedFicha:
+                    type: boolean
+
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Verificar correo con código de 6 dígitos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo, code]
+              properties:
+                correo:
+                  type: string
+                  format: email
+                code:
+                  type: string
+                  minLength: 6
+                  maxLength: 6
+      responses:
+        '200':
+          description: Correo verificado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified:
+                    type: boolean
+
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Reenviar código de verificación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo]
+              properties:
+                correo:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Código reenviado
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Solicitar recuperación de contraseña
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correo]
+              properties:
+                correo:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Enlace enviado si el correo existe
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Restablecer contraseña con token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+      responses:
+        '200':
+          description: Contraseña actualizada
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Renovar token de acceso
+      responses:
+        '200':
+          description: Token renovado
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Cerrar sesión actual
+      responses:
+        '204':
+          description: Sesión cerrada
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener usuario autenticado
+      responses:
+        '200':
+          description: Datos del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+
+  /auth/sesiones:
+    get:
+      tags: [Sesiones y 2FA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Listar sesiones activas
+      responses:
+        '200':
+          description: Lista de sesiones
+    delete:
+      tags: [Sesiones y 2FA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Cerrar todas las demás sesiones
+      responses:
+        '204':
+          description: Sesiones cerradas
+
+  /auth/sesiones/{sessionId}:
+    delete:
+      tags: [Sesiones y 2FA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Cerrar una sesión específica
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Sesión cerrada
+
+  /auth/2fa/activar:
+    post:
+      tags: [Sesiones y 2FA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Iniciar configuración de 2FA (TOTP)
+      responses:
+        '200':
+          description: Secreto TOTP generado
+
+  /auth/2fa/verificar-setup:
+    post:
+      tags: [Sesiones y 2FA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Confirmar activación de 2FA y obtener códigos de respaldo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        '200':
+          description: 2FA activado
+
+  /auth/2fa/desactivar:
+    post:
+      tags: [Sesiones y 2FA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Desactivar 2FA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '200':
+          description: 2FA desactivado
+
+  /auth/2fa/validar-login:
+    post:
+      tags: [Sesiones y 2FA]
+      summary: Validar código 2FA durante el login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeToken, code]
+              properties:
+                challengeToken:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '200':
+          description: Sesión completada
+
+  /ajustes:
+    get:
+      tags: [Cuenta y Ajustes]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener ajustes del usuario
+      responses:
+        '200':
+          description: Ajustes actuales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AjustesUsuario'
+    patch:
+      tags: [Cuenta y Ajustes]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Actualizar ajustes del usuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AjustesUsuario'
+      responses:
+        '200':
+          description: Ajustes actualizados
+
+  /cuenta/exportar:
+    get:
+      tags: [Cuenta y Ajustes]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Exportar todos los datos del usuario (LOPDP)
+      responses:
+        '200':
+          description: Archivo JSON con datos del titular y sus fichas
+
+  /cuenta:
+    delete:
+      tags: [Cuenta y Ajustes]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Eliminar cuenta y datos definitivamente (LOPDP)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        '204':
+          description: Cuenta eliminada
+
+  /ficha:
+    get:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener ficha principal del titular
+      responses:
+        '200':
+          description: Ficha médica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ficha'
+    put:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Guardar ficha principal del titular
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ficha'
+      responses:
+        '200':
+          description: Ficha guardada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ficha'
+
+  /fichas:
+    get:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Listar fichas (titular y perfiles de familia)
+      responses:
+        '200':
+          description: Lista de fichas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ficha'
+    post:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Crear nueva ficha familiar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ficha'
+      responses:
+        '201':
+          description: Ficha familiar creada
+
+  /perfiles:
+    get:
+      tags: [Perfiles]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Listar las personas de la cuenta autenticada
+      description: Devuelve solo perfiles propios, con completitud calculada en backend, pendientes, estado del QR y estado de publicación.
+      responses:
+        '200':
+          description: Personas registradas en la cuenta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [perfilActivoId, perfiles]
+                properties:
+                  perfilActivoId:
+                    type: string
+                    format: uuid
+                  perfiles:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nombre, parentescoTitular, porcentajeCompletado, faltantes, estadoQr, cambiosSinPublicar, tieneContactoVinculado]
+                      properties:
+                        id: { type: string, format: uuid }
+                        nombre: { type: string }
+                        parentescoTitular: { type: string }
+                        esPrincipal: { type: boolean }
+                        porcentajeCompletado: { type: integer, minimum: 0, maximum: 100 }
+                        faltantes:
+                          type: array
+                          items:
+                            type: object
+                            required: [campo, etiqueta, paso]
+                            properties:
+                              campo: { type: string }
+                              etiqueta: { type: string }
+                              paso: { type: integer, minimum: 1, maximum: 8 }
+                        estadoQr: { type: string, enum: [activo, inactivo, sin_qr] }
+                        ultimaActualizacion: { type: string }
+                        cambiosSinPublicar: { type: boolean }
+                        tieneContactoVinculado: { type: boolean }
+    post:
+      tags: [Perfiles]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Crear una persona adicional
+      description: Crea un perfil y ficha borrador pertenecientes a la cuenta autenticada. El QR se genera al confirmar la ficha. Máximo cinco personas por cuenta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, minLength: 2, maxLength: 120 }
+                parentescoTitular: { type: string, minLength: 2, maxLength: 60 }
+      responses:
+        '201': { description: Persona creada }
+        '409': { description: Se alcanzó el máximo de cinco perfiles }
+
+  /perfiles/{perfilId}/activar:
+    post:
+      tags: [Perfiles]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Activar un perfil propio
+      description: Cambia el perfil activo de la sesión de cuenta tras verificar propiedad.
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Perfil activado }
+        '403': { description: El perfil pertenece a otra cuenta }
+        '404': { description: Perfil no encontrado }
+
+  /perfiles/{perfilId}/ficha:
+    get:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener el borrador o ficha de una persona propia
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ficha de la persona
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ficha' }
+        '403': { description: El perfil pertenece a otra cuenta }
+        '404': { description: Perfil no encontrado }
+    put:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Guardar cambios como borrador para una persona propia
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Ficha' }
+      responses:
+        '200': { description: Borrador guardado }
+        '403': { description: El perfil pertenece a otra cuenta }
+  /perfiles/{perfilId}/ficha/confirmar:
+    post:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Confirmar ficha y publicar el QR canónico
+      description: Guarda ficha y resumen priorizado y garantiza un QR en la transacción. Las invitaciones pendientes se envían solo después de confirmar.
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Ficha' }
+      responses:
+        '200': { description: Ficha publicada y QR canónico disponible }
+        '403': { description: El perfil pertenece a otra cuenta }
+        '404': { description: Perfil no encontrado }
+
+  /perfiles/{perfilId}/qr:
+    get:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener los QR almacenados de una persona propia
+      description: Endpoint de compatibilidad. La aplicación muestra únicamente el QR canónico activo; los formatos de impresión no crean QR.
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: QR asociados al perfil }
+        '403': { description: El perfil pertenece a otra cuenta }
+        '404': { description: Perfil no encontrado }
+
+  /perfiles/{perfilId}:
+    delete:
+      tags: [Perfiles]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Eliminar una persona familiar propia
+      parameters:
+        - name: perfilId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Persona eliminada }
+        '403': { description: El perfil pertenece a otra cuenta }
+        '404': { description: Perfil no encontrado }
+
+  /fichas/{fichaId}:
+    get:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener ficha por ID
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ficha encontrada
+    put:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Actualizar ficha por ID
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ficha'
+      responses:
+        '200':
+          description: Ficha actualizada
+    delete:
+      tags: [Fichas]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Eliminar ficha familiar
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Ficha eliminada
+
+  /privacidad:
+    get:
+      tags: [Privacidad]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener privacidad de ficha principal
+      responses:
+        '200':
+          description: Configuración de privacidad
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigPrivacidad'
+    put:
+      tags: [Privacidad]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Actualizar privacidad de ficha principal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigPrivacidad'
+      responses:
+        '200':
+          description: Privacidad actualizada
+
+  /fichas/{fichaId}/privacidad:
+    get:
+      tags: [Privacidad]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener privacidad por ficha
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Configuración de privacidad
+    put:
+      tags: [Privacidad]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Actualizar privacidad por ficha
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigPrivacidad'
+      responses:
+        '200':
+          description: Privacidad actualizada
+
+  /fichas/{fichaId}/contactos:
+    get:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Listar contactos de emergencia ordenados
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de contactos
+    post:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Agregar contacto de emergencia (máx. 3)
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactoEmergencia'
+      responses:
+        '201':
+          description: Contacto creado
+
+  /fichas/{fichaId}/contactos/orden:
+    put:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Reordenar prioridad de contactos
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderedIds]
+              properties:
+                orderedIds:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Orden actualizado
+
+  /fichas/{fichaId}/contactos/{contactoId}:
+    put:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Actualizar contacto
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contactoId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Contacto actualizado
+    delete:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Eliminar contacto
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contactoId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Contacto eliminado
+
+  /fichas/{fichaId}/contactos/{contactoId}/invitar:
+    post:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Enviar solicitud de confirmación al contacto
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contactoId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invitación enviada
+
+  /fichas/{fichaId}/contactos/{contactoId}/vincular-telegram:
+    post:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Generar enlace de vinculación con bot de Telegram
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contactoId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Enlace de Telegram generado
+
+  /fichas/{fichaId}/contactos/{contactoId}/codigo:
+    post:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Generar o regenerar código de acceso del contacto
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contactoId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [caducidad]
+              properties:
+                caducidad:
+                  type: string
+                  enum: [7d, 30d, sin_caducidad]
+      responses:
+        '201':
+          description: Código generado (visible una sola vez)
+    delete:
+      tags: [Contactos]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Revocar código de acceso del contacto
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contactoId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Código revocado
+
+  /public/contactos/confirmar:
+    post:
+      tags: [Contactos]
+      summary: Confirmar o rechazar registro como contacto de emergencia
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, accion]
+              properties:
+                token:
+                  type: string
+                accion:
+                  type: string
+                  enum: [aceptar, rechazar]
+      responses:
+        '200':
+          description: Respuesta registrada
+
+  /qr/generate:
+    post:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Generar u obtener QR principal
+      responses:
+        '200':
+          description: QR activo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrCodigo'
+
+  /qr/regenerate:
+    post:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Desactivar QR principal y generar uno nuevo
+      responses:
+        '200':
+          description: Nuevo QR generado
+
+  /qr/{id}/deactivate:
+    post:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Desactivar QR por ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: QR desactivado
+
+  /fichas/{fichaId}/qrs:
+    get:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Listar QR heredados de una ficha (compatibilidad)
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de QR
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QrCodigo'
+    post:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Crear un QR adicional heredado; no usar para elegir formato de descarga
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [etiqueta]
+              properties:
+                etiqueta:
+                  type: string
+                plantillaSticker:
+                  type: string
+                  enum: [parabrisas, casco, billetera, celular]
+      responses:
+        '201':
+          description: QR creado
+
+  /qrs/{qrId}:
+    patch:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Actualizar etiqueta o estado activo de un QR
+      parameters:
+        - name: qrId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: QR actualizado
+
+  /qrs/{qrId}/regenerar:
+    post:
+      tags: [QR]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Regenerar un QR heredado sin afectar otros registros
+      parameters:
+        - name: qrId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: QR regenerado
+
+  /public/ficha/{code}:
+    get:
+      tags: [Ficha Pública]
+      summary: Obtener ficha pública de emergencia por código QR
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: lang
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [es, en]
+            default: es
+        - name: simulacro
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: m
+          in: query
+          description: Medio que originó la apertura; se usa para atribuir el acceso.
+          required: false
+          schema:
+            type: string
+            enum: [n, l, q]
+      responses:
+        '200':
+          description: Ficha pública filtrada por privacidad
+        '404':
+          description: Ficha no encontrada
+        '410':
+          description: Código QR desactivado
+
+  /public/ficha/{code}/verify-code:
+    post:
+      tags: [Ficha Pública]
+      summary: Verificar código de acceso a datos protegidos (seguro)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        '200':
+          description: Resultado de verificación (valid, invalid, expired, revoked)
+        '423':
+          description: Bloqueo temporal tras 5 intentos fallidos
+
+  /public/ficha/{code}/scan:
+    post:
+      tags: [Ficha Pública]
+      summary: Registrar escaneo público y ubicación aproximada opcional
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ubicacionAproximada:
+                  type: string
+                esSimulacro:
+                  type: boolean
+      responses:
+        '201':
+          description: Evento registrado
+
+  /accesos:
+    get:
+      tags: [Historial y Notificaciones]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener historial de escaneos y eventos QR
+      parameters:
+        - name: fichaId
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Lista paginada de accesos
+
+  /notificaciones:
+    get:
+      tags: [Historial y Notificaciones]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Listar avisos de la campana y conteo de no leídos
+      responses:
+        '200':
+          description: Notificaciones del usuario
+
+  /notificaciones/{id}/leer:
+    patch:
+      tags: [Historial y Notificaciones]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Marcar notificación como leída
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marcada como leída
+
+  /notificaciones/leer-todas:
+    post:
+      tags: [Historial y Notificaciones]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Marcar todas las notificaciones como leídas
+      responses:
+        '204':
+          description: Todas marcadas como leídas
+
+  /ia/estructurar:
+    post:
+      tags: [IA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Estructurar respuesta libre o proponer una actualización de ficha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texto, paso]
+              properties:
+                texto:
+                  type: string
+                  maxLength: 500
+                paso:
+                  type: integer
+                  minimum: 1
+                  maximum: 8
+                modo:
+                  type: string
+                  enum: [captura, actualizacion]
+                  default: captura
+                contexto:
+                  type: object
+                  properties:
+                    alergiasActuales:
+                      type: array
+                      items: { type: string }
+                    medicamentosActuales:
+                      type: array
+                      items: { type: string }
+      description: El texto se procesa en memoria y nunca se persiste ni registra. Las propuestas en modo actualización requieren confirmación explícita del cliente.
+      responses:
+        '200':
+          description: Datos estructurados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StructuredExtraction'
+
+  /ia/resumen-priorizado:
+    post:
+      tags: [IA]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Generar resumen priorizado para rescatistas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ficha'
+      responses:
+        '200':
+          description: Resumen priorizado
+
+  /fichas/{fichaId}/simulacro:
+    post:
+      tags: [Simulacro]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Iniciar modo simulacro controlado sin alertas reales
+      parameters:
+        - name: fichaId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Token y enlace de simulacro generados
+
+  /piloto/sesiones:
+    post:
+      tags: [Piloto]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Iniciar sesión de medición de piloto (cronómetro)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [escenario]
+              properties:
+                escenario:
+                  type: string
+                  enum: [onboarding, escaneo_rescatista, actualizacion]
+                cohorte:
+                  type: string
+      responses:
+        '201':
+          description: Sesión de piloto iniciada
+
+  /piloto/sesiones/{sesionId}:
+    patch:
+      tags: [Piloto]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Registrar tiempo y finalización de tarea del piloto
+      parameters:
+        - name: sesionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [duracionMs, completada]
+              properties:
+                duracionMs:
+                  type: integer
+                completada:
+                  type: boolean
+                erroresUsuario:
+                  type: integer
+      responses:
+        '200':
+          description: Medición guardada
+
+  /piloto/sus:
+    post:
+      tags: [Piloto]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Registrar cuestionario SUS (10 ítems) y calcular puntaje
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [respuestas]
+              properties:
+                sesionPilotoId:
+                  type: string
+                respuestas:
+                  type: array
+                  minItems: 10
+                  maxItems: 10
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 5
+      responses:
+        '201':
+          description: Puntaje SUS calculado y guardado
+
+  /piloto/metricas:
+    get:
+      tags: [Piloto]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Obtener métricas agregadas y anonimizadas del piloto
+      responses:
+        '200':
+          description: Resumen estadístico del piloto
+
+  /piloto/chatbot-banco:
+    get:
+      tags: [Piloto]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Ejecutar corpus local de seguridad y dictados sin persistir transcripciones
+      responses:
+        '200':
+          description: Conteos del corpus con metas de cero respuestas médicas inseguras y 90 por ciento de exactitud
+
+  /piloto/tareas:
+    post:
+      tags: [Piloto]
+      security: [{ cookieAuth: [] }, { bearerAuth: [] }]
+      summary: Registrar medición de tarea, lectura y compatibilidad
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombreTarea, tiempoMs]
+              properties:
+                escenario: { type: string, maxLength: 80 }
+                nombreTarea: { type: string, maxLength: 120 }
+                tiempoMs: { type: integer, minimum: 0, maximum: 600000 }
+                exito: { type: boolean }
+                medioAcceso: { type: string, enum: [qr, nfc, enlace] }
+                familiaTelefono: { type: string }
+                superficie: { type: string, enum: [metal, vidrio, plástico, otro] }
+                funda: { type: string, enum: [sin funda, estándar, gruesa, metálica] }
+                navegador: { type: string }
+                nfcCompatible: { type: boolean }
+      responses:
+        '201':
+          description: Medición guardada

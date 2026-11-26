@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vidaqr-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vidaqr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vidaqr_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-vidaqr}
+    ports:
+      - '5432:5432'
+    volumes:
+      - vidaqr_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-vidaqr} -d ${POSTGRES_DB:-vidaqr}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: vidaqr-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-vidaqr}:${POSTGRES_PASSWORD:-vidaqr_dev_pass}@postgres:5432/${POSTGRES_DB:-vidaqr}
+      PORT: 3001
+    ports:
+      - '3001:3001'
+
+volumes:
+  vidaqr_pg_data:

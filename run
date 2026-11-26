@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "========================================"
+echo "  Iniciando VidaQR (Backend + Frontend)"
+echo "========================================"
+
+if [ ! -d "$ROOT_DIR/backend/node_modules" ]; then
+  echo "[1/4] Instalando dependencias del backend..."
+  (cd "$ROOT_DIR/backend" && npm install)
+fi
+
+if [ ! -d "$ROOT_DIR/frontend/node_modules" ]; then
+  echo "[2/4] Instalando dependencias del frontend..."
+  (cd "$ROOT_DIR/frontend" && npm install)
+fi
+
+cleanup() {
+  echo ""
+  echo "Deteniendo VidaQR..."
+  if [ -n "${BACKEND_PID:-}" ] && kill -0 "$BACKEND_PID" 2>/dev/null; then
+    kill "$BACKEND_PID" 2>/dev/null || true
+  fi
+  if [ -n "${FRONTEND_PID:-}" ] && kill -0 "$FRONTEND_PID" 2>/dev/null; then
+    kill "$FRONTEND_PID" 2>/dev/null || true
+  fi
+}
+
+trap cleanup EXIT INT TERM
+
+echo "[3/4] Levantando Backend en http://localhost:4000 ..."
+(cd "$ROOT_DIR/backend" && npm run dev) &
+BACKEND_PID=$!
+
+echo "[4/4] Levantando Frontend en http://localhost:5173 ..."
+(cd "$ROOT_DIR/frontend" && npm run dev) &
+FRONTEND_PID=$!
+
+echo ""
+echo "VidaQR ejecutándose:"
+echo "  - Frontend: http://localhost:5173"
+echo "  - Backend:  http://localhost:4000"
+echo "Presiona Ctrl+C para detener ambos servicios."
+echo ""
+
+wait "$BACKEND_PID" "$FRONTEND_PID"

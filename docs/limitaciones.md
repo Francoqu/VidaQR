@@ -1,0 +1,7 @@
+# Limitaciones y Pendientes — VidaQR
+
+1. **Base de datos en el entorno de desarrollo actual:** Docker Desktop y un servicio local de PostgreSQL no están iniciados en esta máquina, por lo que las migraciones (`npm run db:migrate`), el `db:seed` y las pruebas de integración que requieren PostgreSQL real (`auth.test.ts`, `fichas.test.ts`, `qr.test.ts`, `publico.test.ts`, `notificaciones.test.ts`) quedaron pendientes de ejecución en vivo.
+2. **Proveedores externos en desarrollo:** Sin `RESEND_API_KEY`, `TELEGRAM_BOT_TOKEN` ni `GEMINI_API_KEY` configurados, los correos y mensajes de Telegram se capturan en *outbox* en memoria y la IA usa el estructurador local por reglas (100% en dataset de 30 dictados).
+3. **Lighthouse y k6 en vivo:** Los scripts de carga (`backend/loadtest/publico.js`) y E2E (`frontend/e2e/vidaqr.spec.ts`) están listos; falta ejecutar Lighthouse CLI y `k6 run` contra un servidor levantado con PostgreSQL activo.
+4. **Google OAuth en backend:** El botón "Continuar con Google" del frontend mantiene el flujo simulado mientras se integra el endpoint `POST /api/v1/auth/google` con `google-auth-library` y credenciales de Google Cloud.
+5. **Contraste de color en UI:** Se detectó que `#98A2B3` en texto sobre blanco no alcanza 4.5:1 (WCAG 2.2 AA); se reemplazó por `#667085` en los textos de `SummaryRow` y `HistorialPage`, manteniendo `#98A2B3` únicamente en bordes e íconos decorativos.

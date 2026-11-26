@@ -1,0 +1,11 @@
+{
+  "name": "vidaqr-monorepo",
+  "private": true,
+  "scripts": {
+    "dev:all": "node scripts/dev-all.mjs",
+    "db:migrate": "npm --prefix backend run db:migrate",
+    "db:seed": "npm --prefix backend run db:seed",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix frontend test"
+  }
+}

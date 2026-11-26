@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F9FAFB;
+    color: #101828;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Focus visible accesible WCAG 2.2 AA */
+  :focus-visible {
+    outline: 2px solid #1570EF;
+    outline-offset: 2px;
+  }
+}
+
+/* Contenedor principal de la app: mobile-first 390px, responsive completo en tablet/PC */
+.app-shell {
+  min-height: 100dvh;
+  height: 100dvh;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  background-color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    background-color: #F9FAFB;
+  }
+}
+
+/* Ficha pública de emergencia: 430px en móvil, ancho completo desde 768px */
+.public-shell {
+  min-height: 100dvh;
+  height: 100dvh;
+  width: 100%;
+  max-width: 430px;
+  margin-left: auto;
+  margin-right: auto;
+  background-color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 431px) {
+  .public-shell {
+    box-shadow: 0 0 0 1px #EAECF0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .public-shell {
+    max-width: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .public-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    max-width: none;
+    box-shadow: none;
+  }
+}
+
+/* Safe area padding para dispositivos móviles */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Respetar prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Accesibilidad extra: Texto grande y Alto contraste */
+.a11y-large-text {
+  font-size: 118%;
+}
+
+.a11y-high-contrast {
+  filter: contrast(1.18);
+}
+
+.a11y-high-contrast * {
+  border-color: #101828 !important;
+}
+
+@keyframes vidaqrFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.route-transition {
+  animation: vidaqrFadeIn 180ms ease-out;
+}

@@ -1,0 +1,202 @@
+erDiagram
+    USUARIOS ||--o{ SESIONES : "tiene"
+    USUARIOS ||--o{ CONSENTIMIENTOS_USUARIO : "acepta"
+    USUARIOS ||--o| AJUSTES_USUARIO : "configura"
+    USUARIOS ||--o{ FICHAS_MEDICAS : "administra"
+    USUARIOS ||--o{ PERFILES : "administra"
+    USUARIOS ||--o{ CONSENTIMIENTOS_CONSULTA_CEDULA : "autoriza"
+    PERFILES ||--o| FICHAS_MEDICAS : "tiene"
+    PERFILES ||--o{ CONSENTIMIENTOS_CONSULTA_CEDULA : "registra"
+    USUARIOS ||--o{ NOTIFICACIONES : "recibe"
+    USUARIOS ||--o{ PILOTO_SESIONES : "participa"
+
+    FICHAS_MEDICAS ||--o| PRIVACIDAD_FICHAS : "define"
+    FICHAS_MEDICAS ||--o{ QR_CODIGOS : "genera"
+    FICHAS_MEDICAS ||--o{ CONTACTOS_EMERGENCIA : "designa"
+
+    CONTACTOS_EMERGENCIA ||--o{ CODIGOS_ACCESO_CONTACTO : "posee"
+
+    QR_CODIGOS ||--o{ REGISTROS_ACCESO : "registra"
+    REGISTROS_ACCESO ||--o{ NOTIFICACIONES : "origina"
+
+    PILOTO_SESIONES ||--o| PILOTO_SUS_RESPUESTAS : "evalua"
+
+    USUARIOS {
+        uuid id PK
+        text nombre
+        text correo UK
+        text password_hash
+        text google_sub UK
+        boolean verificado
+        boolean dos_factores_activo
+        bytea totp_secret_cifrado
+        jsonb backup_codes_hash
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+
+    SESIONES {
+        uuid id PK
+        uuid usuario_id FK
+        text refresh_token_hash UK
+        text dispositivo
+        text ip_hash
+        timestamptz ultimo_uso_en
+        timestamptz expira_en
+        boolean revocada
+        timestamptz creado_en
+    }
+
+    CONSENTIMIENTOS_USUARIO {
+        uuid id PK
+        uuid usuario_id FK
+        text version
+        boolean aceptado
+        timestamptz aceptado_en
+    }
+
+    CONSENTIMIENTOS_CONSULTA_CEDULA {
+        uuid id PK
+        uuid usuario_id FK
+        uuid perfil_id FK
+        text proposito
+        text version_aviso
+        boolean aceptado
+        timestamptz aceptado_en
+        timestamptz revocado_en
+        text ip_hash
+    }
+
+    PERFILES {
+        uuid id PK
+        uuid usuario_id FK
+        text nombre
+        boolean es_principal
+        text parentesco_titular
+        smallint edad
+        date edad_calculada_en
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+
+    AJUSTES_USUARIO {
+        uuid usuario_id PK,FK
+        boolean notificar_escaneo
+        integer recordatorio_revision_meses
+        text idioma
+        timestamptz actualizado_en
+    }
+
+    FICHAS_MEDICAS {
+        uuid id PK
+        uuid perfil_id FK,UK
+        boolean es_principal
+        text parentesco_titular
+        text nombre_mostrar
+        bytea tipo_sangre_cifrado
+        bytea alergias_cifrado
+        bytea medicamentos_cifrado
+        bytea condiciones_cifrado
+        bytea dispositivos_medicos_cifrado
+        text donante_organos
+        bytea instrucciones_rescatista_cifrado
+        bytea seguro_aseguradora_cifrado
+        bytea seguro_poliza_cifrado
+        boolean seguro_declarado
+        integer proxima_revision_meses
+        timestamptz actualizado_en
+    }
+
+    PRIVACIDAD_FICHAS {
+        uuid ficha_id PK,FK
+        boolean tipo_sangre_visible
+        boolean alergias_visible
+        boolean medicamentos_visible
+        boolean condiciones_visible
+        boolean contacto_emergencia_visible
+        boolean seguro_medico_visible
+        boolean seguro_solo_con_codigo
+        boolean dispositivos_medicos_visible
+        boolean donante_organos_visible
+        boolean instrucciones_rescatista_visible
+        timestamptz actualizado_en
+    }
+
+    QR_CODIGOS {
+        uuid id PK
+        uuid ficha_id FK
+        text codigo_corto UK
+        text etiqueta
+        text plantilla_sticker
+        boolean activo
+        timestamptz generado_en
+        timestamptz desactivado_en
+    }
+
+    CONTACTOS_EMERGENCIA {
+        uuid id PK
+        uuid ficha_id FK
+        integer orden_prioridad
+        text nombre
+        text parentesco
+        bytea telefono_cifrado
+        text canal_tipo
+        bytea canal_destino_cifrado
+        bytea telegram_chat_id_cifrado
+        text canal_estado
+        text consentimiento_estado
+        timestamptz consentimiento_fecha
+        timestamptz creado_en
+    }
+
+    CODIGOS_ACCESO_CONTACTO {
+        uuid id PK
+        uuid contacto_id FK
+        text codigo_hash UK
+        text codigo_mascarado
+        text caducidad_tipo
+        timestamptz expira_en
+        timestamptz ultimo_uso_en
+        boolean revocado
+        timestamptz creado_en
+    }
+
+    REGISTROS_ACCESO {
+        uuid id PK
+        uuid qr_id FK
+        text tipo_evento
+        boolean es_simulacro
+        text ubicacion_aproximada
+        text dispositivo
+        timestamptz ocurrido_en
+    }
+
+    NOTIFICACIONES {
+        uuid id PK
+        uuid usuario_id FK
+        uuid registro_acceso_id FK
+        text titulo
+        text mensaje
+        boolean leida
+        timestamptz creado_en
+    }
+
+    PILOTO_SESIONES {
+        uuid id PK
+        uuid usuario_id FK
+        text escenario
+        text cohorte
+        integer duracion_ms
+        boolean completada
+        integer errores_usuario
+        timestamptz iniciado_en
+        timestamptz finalizado_en
+    }
+
+    PILOTO_SUS_RESPUESTAS {
+        uuid id PK
+        uuid piloto_sesion_id FK
+        jsonb respuestas_items
+        numeric puntaje_sus
+        timestamptz creado_en
+    }
