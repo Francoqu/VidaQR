@@ -50,7 +50,6 @@ export function AsistentePage() {
 
   return (
     <AsistenteStepView
-      key={PASOS_ASISTENTE[stepIndex].stepNumber}
       stepIndex={stepIndex}
     />
   );

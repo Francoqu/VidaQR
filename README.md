@@ -4,7 +4,7 @@ Ficha médica de emergencia en código QR para vehículos, cascos, billeteras y 
 
 ## Flujo y rutas actuales
 
-El modelo es una persona, una ficha y un QR. El QR se confirma desde una hoja de revisión dentro de `/asistente`; `/revision` es una ruta de compatibilidad que redirige a `/mi-qr`. La privacidad se configura después, desde la ficha o Ajustes. Casco, Cartera, Auto, Moto y Fondo son formatos de descarga del mismo QR.
+El modelo es una persona, una ficha y un QR. El QR se confirma desde una hoja de revisión dentro de `/asistente`; `/revision` es una ruta de compatibilidad que redirige a `/mi-qr`. La privacidad se configura después, desde la ficha o Ajustes. Casco, Cartera, Auto, Moto y Fondo son formatos de descarga del mismo QR. Para integración, las rutas desplegadas se documentan en [`docs/contrato-api.md`](docs/contrato-api.md); usa las rutas en español implementadas, por ejemplo `/api/v1/auth/ingresar` y `/api/v1/ia/resumen`.
 
 Mapa de rutas completo: [`docs/mapa-rutas.md`](docs/mapa-rutas.md). Contrato de API: [`docs/contrato-api.md`](docs/contrato-api.md).
 

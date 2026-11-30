@@ -20,6 +20,23 @@ export async function generarResumenPriorizado(
   ficha: Ficha,
   options?: { forceError?: boolean }
 ): Promise<ResumenPriorizadoItem[]> {
+  if (!USE_MOCKS && !options?.forceError) {
+    const res = await apiRequest<{ resumen: ResumenPriorizadoItem[] }>(
+      '/ia/resumen',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          tipoSangre: ficha.tipoSangre,
+          alergias: ficha.alergias,
+          condiciones: ficha.condiciones,
+          medicamentos: ficha.medicamentos,
+          contactoEmergencia: ficha.contactoEmergencia,
+        }),
+      }
+    );
+    return res.resumen;
+  }
+
   await simulateNetwork({
     minMs: 250,
     maxMs: 450,

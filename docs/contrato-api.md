@@ -13,6 +13,49 @@
 
 ## Convenciones Generales
 
+> **Estado de este documento:** las rutas de abajo se están conciliando con la
+> implementación en `backend/src`. Las secciones marcadas **Implementado** se
+> contrastaron con los routers actuales; **Pendiente/no implementado** describe
+> diseño futuro y no debe usarse como contrato de integración.
+
+### Rutas canónicas
+
+El prefijo desplegado es `/api/v1`. La API usa los nombres en español que consume
+el cliente actual. `backend/openapi.yaml` es un documento de diseño más amplio y
+puede incluir rutas aún no implementadas; para integrar, prevalecen los routers
+montados en `backend/src/app.ts` y sus esquemas Zod.
+
+| Operación | Ruta implementada | Estado |
+|---|---|---|
+| Registrar cuenta | `POST /auth/registro` | Implementado |
+| Iniciar sesión | `POST /auth/ingresar` | Implementado |
+| Verificar correo | `POST /auth/verificar-correo` | Implementado |
+| Reenviar código | `POST /auth/reenviar-codigo` | Implementado |
+| Recuperar contraseña | `POST /auth/recuperar` | Implementado |
+| Restablecer contraseña | `POST /auth/restablecer` | Implementado |
+| Renovar sesión | `POST /auth/refrescar` | Implementado |
+| Cerrar sesión | `POST /auth/salir` | Implementado |
+| Cambiar contraseña | `POST /auth/cambiar-contrasena` | Implementado |
+| Configurar/verificar/desactivar 2FA | `POST /auth/2fa/activar`, `/auth/2fa/verificar`, `/auth/2fa/desactivar` | Implementado |
+| Validar 2FA al iniciar sesión | `POST /auth/2fa/verificar-login` | Implementado |
+| Consultar usuario actual | `GET /usuarios/yo` | Implementado |
+| Listar/revocar sesiones | `GET /sesiones`, `DELETE /sesiones/:id` | Implementado |
+| Estructurar texto con IA | `POST /ia/estructurar` | Implementado |
+| Generar resumen priorizado | `POST /ia/resumen` | Implementado |
+
+El cliente actualmente no implementa Google OAuth: `loginWithGoogle()` devuelve
+un usuario demo y no envía un `idToken`. No existe `POST /auth/google` en el
+router. Tampoco existe `GET /auth/me`; se consulta `GET /usuarios/yo`.
+
+Para mantener uniformidad, los endpoints IA usan estos contratos:
+
+- `POST /ia/estructurar` recibe `{ texto, paso, modo?, contexto? }` y responde
+  directamente con el objeto estructurado (`reply` y campos opcionales).
+- `POST /ia/resumen` recibe los campos médicos relevantes y responde
+  `{ "resumen": ResumenPriorizadoItem[] }`.
+
+No se usa `/ia/resumen-priorizado` en el backend actual.
+
 ### Estructura estándar de error
 Todas las respuestas `4xx` y `5xx` devuelven el siguiente objeto:
 
@@ -47,32 +90,32 @@ Todas las respuestas `4xx` y `5xx` devuelven el siguiente objeto:
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/register` | No | Crea cuenta, registra consentimiento informado y envía OTP de 6 dígitos al correo. |
-| `POST` | `/api/v1/auth/login` | No | Inicia sesión con correo y contraseña. Si 2FA está activo, devuelve `requires2fa: true` y `challengeToken`. |
-| `POST` | `/api/v1/auth/google` | No | Inicia o registra sesión validando `idToken` de Google OAuth. |
-| `POST` | `/api/v1/auth/verify-email` | No | Verifica el código de 6 dígitos enviado al correo. |
-| `POST` | `/api/v1/auth/resend-verification` | No | Reenvía el código de verificación (con *cooldown* de 30 s). |
-| `POST` | `/api/v1/auth/forgot-password` | No | Envía correo con token/enlace de recuperación de un solo uso. |
-| `POST` | `/api/v1/auth/reset-password` | No | Restablece la contraseña validando `token` + `newPassword`. |
-| `POST` | `/api/v1/auth/refresh` | Cookie | Renueva el *access token* usando el *refresh token*. |
-| `POST` | `/api/v1/auth/logout` | Sí | Revoca la sesión actual. |
-| `GET` | `/api/v1/auth/me` | Sí | Devuelve el usuario autenticado, estado de 2FA y su consentimiento. |
+| `POST` | `/api/v1/auth/registro` | No | Implementado. Recibe `nombre`, `correo`, `password` y `consentimiento: { aceptado: true, version }`; responde `{ usuario }` con HTTP 201. |
+| `POST` | `/api/v1/auth/ingresar` | No | Implementado. Recibe `correo` y `password`; establece cookies HttpOnly y responde `{ requires2fa: false, usuario }`, o devuelve challenge si aplica. |
+| `POST` | `/api/v1/auth/google` | No | No implementado. El botón frontend está simulado; no enviar credenciales a esta ruta. |
+| `POST` | `/api/v1/auth/verificar-correo` | No | Implementado. Recibe `correo`, `codigo`; responde `{ verified: true }`. |
+| `POST` | `/api/v1/auth/reenviar-codigo` | No | Implementado. Recibe `correo`; responde `{ sent: true }`. |
+| `POST` | `/api/v1/auth/recuperar` | No | Implementado. Recibe `correo`; responde un mensaje genérico para evitar revelar si existe la cuenta. |
+| `POST` | `/api/v1/auth/restablecer` | No | Implementado. Recibe `correo`, `codigo`, `nuevaPassword`; responde `{ updated: true }`. |
+| `POST` | `/api/v1/auth/refrescar` | Cookie | Implementado. Rota la sesión y responde `{ refreshed: true }`. |
+| `POST` | `/api/v1/auth/salir` | Sí | Implementado. Revoca la sesión actual y responde `{ ok: true }`. |
+| `GET` | `/api/v1/auth/me` | Sí | No implementado. Usa `GET /api/v1/usuarios/yo`, cuya respuesta es el objeto de usuario directamente. |
 
 ### 1.1 Sesiones activas y 2FA opcional *(Nuevo)*
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `GET` | `/api/v1/auth/sesiones` | Sí | Lista las sesiones activas (dispositivo, IP aproximada, último uso, `esActual`). |
-| `DELETE` | `/api/v1/auth/sesiones/:sessionId` | Sí | Cierra una sesión específica. |
-| `DELETE` | `/api/v1/auth/sesiones` | Sí | Cierra todas las sesiones excepto la actual. |
+| `GET` | `/api/v1/sesiones` | Sí | Implementado. Lista sesiones activas con `id`, dispositivo, fechas y `esActual`. |
+| `DELETE` | `/api/v1/sesiones/:id` | Sí | Implementado. Revoca una sesión propia. |
+| `DELETE` | `/api/v1/auth/sesiones` | Sí | No implementado en esta ruta. `POST /api/v1/auth/salir-de-todo` cierra todas las sesiones. |
 | `POST` | `/api/v1/auth/2fa/activar` | Sí | Genera secreto TOTP (`otpauthUrl`, `qrDataUrl`) pendiente de confirmación. |
-| `POST` | `/api/v1/auth/2fa/verificar-setup` | Sí | Confirma el código TOTP de 6 dígitos, activa 2FA y entrega códigos de respaldo. |
+| `POST` | `/api/v1/auth/2fa/verificar` | Sí | Ruta implementada para confirmar el código de configuración. |
 | `POST` | `/api/v1/auth/2fa/desactivar` | Sí | Desactiva 2FA previa validación de contraseña o código TOTP. |
-| `POST` | `/api/v1/auth/2fa/validar-login` | No | Completa el login cuando `requires2fa: true` usando `challengeToken` + `code`. |
+| `POST` | `/api/v1/auth/2fa/verificar-login` | No | Completa el login cuando `requires2fa: true` usando `challengeToken` + `codigo`. |
 
-**Ejemplo `POST /api/v1/auth/register`:**
-- **Cuerpo:** `{ "nombre": "María Fernanda Torres", "correo": "maria@demo.com", "password": "...", "consentimiento": { "accepted": true, "version": "v1.0-EC-2026" } }`
-- **Respuesta `201`:** `{ "usuario": { "id": "uuid", "nombre": "María Fernanda Torres", "correo": "maria@demo.com", "verificado": false, "dosFactoresActivo": false } }`
+**Ejemplo `POST /api/v1/auth/registro`:**
+- **Cuerpo:** `{ "nombre": "María Fernanda Torres", "correo": "maria@demo.com", "password": "...", "consentimiento": { "aceptado": true, "version": "v1.0-EC-2026" } }`
+- **Respuesta `201`:** `{ "usuario": { "id": "uuid", "nombre": "María Fernanda Torres", "correo": "maria@demo.com", "verificado": false } }`
 - **Errores:** `400` validación, `409` `EMAIL_EXISTS`.
 
 ---
@@ -83,8 +126,8 @@ Todas las respuestas `4xx` y `5xx` devuelven el siguiente objeto:
 |---|---|---|---|
 | `GET` | `/api/v1/ajustes` | Sí | Obtiene `notificarEscaneo`, `recordatorioRevisionMeses` (`3 \| 6 \| 12`), `idioma` (`es-EC`). |
 | `PATCH` | `/api/v1/ajustes` | Sí | Actualiza parcialmente las preferencias del usuario. |
-| `GET` | `/api/v1/cuenta/exportar` | Sí | Exporta en JSON todos los datos del titular y sus fichas (derecho de portabilidad/acceso LOPDP). |
-| `DELETE` | `/api/v1/cuenta` | Sí | Elimina definitivamente la cuenta, fichas, QR, contactos e historial (derecho de eliminación LOPDP). Requiere confirmación de contraseña. |
+| `GET` | `/api/v1/cuenta/exportar` | Sí | No implementado. Para exportación individual existe `GET /api/v1/ficha/exportar` (y la variante bajo perfil). |
+| `DELETE` | `/api/v1/cuenta` | Sí | No implementado en esta ruta. La eliminación real es `DELETE /api/v1/usuarios/yo`, requiere `{ password }` y responde HTTP 204. |
 
 ---
 
@@ -96,17 +139,17 @@ El modelo de producto es **una persona = un perfil = una ficha = un QR canónico
 
 `DELETE /api/v1/perfiles/:perfilId` elimina una persona familiar de la cuenta autenticada. La persona principal no se puede eliminar por separado. `POST /api/v1/perfiles` crea una persona, hasta un máximo de cinco por cuenta.
 
-`POST /api/v1/perfiles/:perfilId/ficha/confirmar` publica la ficha de ese perfil de forma atómica, guarda su resumen priorizado y garantiza el primer QR canónico. Las invitaciones de contactos pendientes se procesan únicamente después de completar esa confirmación. Los cambios de borrador no se muestran en la ficha pública hasta confirmar.
+`POST /api/v1/perfiles/:perfilId/ficha/confirmar` publica la ficha de ese perfil y asegura un QR canónico. Devuelve la ficha confirmada. Los cambios de borrador no se muestran en la ficha pública hasta confirmar.
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
 | `GET` | `/api/v1/ficha` | Sí | Obtiene la ficha principal del usuario autenticado. |
 | `PUT` | `/api/v1/ficha` | Sí | Crea o actualiza la ficha principal del usuario autenticado. |
-| `GET` | `/api/v1/fichas` | Sí | *(Nuevo)* Lista todas las fichas administradas por la cuenta (titular y familiares). |
-| `POST` | `/api/v1/fichas` | Sí | *(Nuevo)* Crea una nueva ficha familiar (`nombre`, `parentescoTitular`, `tipoSangre`, etc.). |
-| `GET` | `/api/v1/fichas/:fichaId` | Sí | *(Nuevo)* Obtiene una ficha específica por ID. |
-| `PUT` | `/api/v1/fichas/:fichaId` | Sí | *(Nuevo)* Actualiza una ficha específica (incluyendo nuevos campos). |
-| `DELETE` | `/api/v1/fichas/:fichaId` | Sí | *(Nuevo)* Elimina una ficha familiar (no permite borrar la ficha principal sin eliminar cuenta). |
+| `GET` | `/api/v1/fichas` | Sí | No implementado actualmente. El modelo activo lista personas mediante `GET /api/v1/perfiles`. |
+| `POST` | `/api/v1/fichas` | Sí | No implementado actualmente. Crear persona se hace con `POST /api/v1/perfiles`. |
+| `GET` | `/api/v1/fichas/:fichaId` | Sí | No implementado. Las fichas se consultan por `GET /api/v1/perfiles/:perfilId/ficha`. |
+| `PUT` | `/api/v1/fichas/:fichaId` | Sí | No implementado. Guardado por `PUT /api/v1/perfiles/:perfilId/ficha`. |
+| `DELETE` | `/api/v1/fichas/:fichaId` | Sí | No implementado. Eliminar persona se hace por `DELETE /api/v1/perfiles/:perfilId`. |
 
 ### Campos de la Ficha (actuales + nuevos)
 - **Actuales:** `id`, `nombre`, `tipoSangre`, `alergias[]` (`nombre`, `reaccion?`, `gravedad`, `grave`), `medicamentos[]` (`nombre`, `dosis?`, `frecuencia?`), `condiciones[]`, `seguroMedico` (`aseguradora`, `poliza`, `declarado`), `actualizadaEn`, `proximaRevisionEnMeses`.
@@ -139,8 +182,8 @@ La consulta se realiza desde el backend hacia el proveedor externo (`CEDULA_API_
 |---|---|---|---|
 | `GET` | `/api/v1/privacidad` | Sí | Obtiene configuración de visibilidad de la ficha principal. |
 | `PUT` | `/api/v1/privacidad` | Sí | Actualiza visibilidad de la ficha principal. |
-| `GET` | `/api/v1/fichas/:fichaId/privacidad` | Sí | *(Nuevo)* Obtiene visibilidad por ficha familiar. |
-| `PUT` | `/api/v1/fichas/:fichaId/privacidad` | Sí | *(Nuevo)* Actualiza visibilidad por ficha familiar. |
+| `GET` | `/api/v1/perfiles/:perfilId/privacidad` | Sí | Implementado; devuelve visibilidad del perfil. |
+| `PUT` | `/api/v1/perfiles/:perfilId/privacidad` | Sí | Implementado; actualiza visibilidad del perfil. |
 
 Llaves soportadas en `ConfigPrivacidad`:
 - Actuales: `tipoSangre`, `alergias`, `medicamentos`, `condiciones`, `contactoEmergencia`, `seguroMedico` (`visible`, `soloConCodigo?`).
@@ -152,16 +195,17 @@ Llaves soportadas en `ConfigPrivacidad`:
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `GET` | `/api/v1/fichas/:fichaId/contactos` | Sí | Lista los hasta 3 contactos ordenados por `ordenPrioridad`. |
-| `POST` | `/api/v1/fichas/:fichaId/contactos` | Sí | Agrega contacto (máximo 3 por ficha; devuelve `409` si excede). |
-| `PUT` | `/api/v1/fichas/:fichaId/contactos/:contactoId` | Sí | Edita datos o canal de aviso (`telegram` \| `correo`). |
-| `DELETE` | `/api/v1/fichas/:fichaId/contactos/:contactoId` | Sí | Elimina un contacto y revoca su código de acceso. |
-| `PUT` | `/api/v1/fichas/:fichaId/contactos/orden` | Sí | *(Nuevo)* Actualiza el `ordenPrioridad` (`orderedIds: string[]`). |
-| `POST` | `/api/v1/fichas/:fichaId/contactos/:contactoId/invitar` | Sí | *(Nuevo)* Envía o reenvía notificación de consentimiento al tercero (correo o bot de Telegram). |
-| `POST` | `/api/v1/fichas/:fichaId/contactos/:contactoId/vincular-telegram` | Sí | *(Nuevo)* Genera *deep link* temporal (`https://t.me/VidaQRBot?start=...`) para vincular el chat de Telegram del contacto. |
-| `POST` | `/api/v1/fichas/:fichaId/contactos/:contactoId/codigo` | Sí | Genera o regenera código de acceso (`caducidad`: `7d \| 30d \| sin_caducidad`). Devuelve el código en texto plano **una sola vez**. |
-| `DELETE` | `/api/v1/fichas/:fichaId/contactos/:contactoId/codigo` | Sí | Revoca inmediatamente el código de acceso del contacto. |
-| `POST` | `/api/v1/public/contactos/confirmar` | No | *(Nuevo)* Endpoint público con `token` firmado para que el contacto acepte o rechace su registro (`accion: 'aceptar' \| 'rechazar'`). |
+| `GET` | `/api/v1/perfiles/:perfilId/contactos` | Sí | Implementado; lista contactos ordenados por prioridad. |
+| `POST` | `/api/v1/perfiles/:perfilId/contactos` | Sí | Implementado; agrega contacto (máximo 3). |
+| `PATCH` | `/api/v1/perfiles/:perfilId/contactos/:contactoId` | Sí | Implementado; edita parcialmente los datos del contacto. |
+| `DELETE` | `/api/v1/perfiles/:perfilId/contactos/:contactoId` | Sí | Implementado; elimina el contacto y revoca sus códigos asociados. |
+| `PUT` | `/api/v1/perfiles/:perfilId/contactos/orden` | Sí | Implementado; recibe `orderedIds`. |
+| `POST` | `/api/v1/fichas/:fichaId/contactos/:contactoId/invitar` | Sí | No implementado en esta ruta. Las invitaciones se procesan desde el flujo de confirmación de ficha. |
+| `POST` | `/api/v1/perfiles/:perfilId/contactos/:contactoId/telegram-codigo` | Sí | Implementado; genera el código temporal de vinculación con Telegram. |
+| `POST` | `/api/v1/perfiles/:perfilId/codigos` | Sí | Implementado. Recibe `contactoId` y `caducidad` (`7d`, `30d`, `sin_caducidad`); devuelve el código una sola vez. |
+| `DELETE` | `/api/v1/perfiles/:perfilId/codigos/:codigoId` | Sí | Implementado; revoca un código de acceso. |
+| `GET` | `/api/v1/contacto/confirmar/:token` | No | Implementado. Devuelve la información para que el contacto decida. |
+| `POST` | `/api/v1/contacto/confirmar/:token` | No | Implementado. Recibe `{ accion: 'aceptar' \| 'rechazar' }`. |
 
 ---
 
@@ -171,13 +215,10 @@ La interfaz ofrece un solo QR por perfil. Los formatos de impresión y pantalla 
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/qr/generate` | Sí | Compatibilidad: obtiene o genera el QR principal de la ficha del titular. |
-| `POST` | `/api/v1/qr/regenerate` | Sí | Compatibilidad: desactiva el QR principal actual y crea uno nuevo. |
-| `POST` | `/api/v1/qr/:id/deactivate` | Sí | Compatibilidad: desactiva un QR por ID. |
-| `GET` | `/api/v1/fichas/:fichaId/qrs` | Sí | *(Nuevo)* Lista todos los QR de una ficha (ej. Casco, Parabrisas, Billetera). |
-| `POST` | `/api/v1/fichas/:fichaId/qrs` | Sí | *(Nuevo)* Crea un nuevo QR asociado a la ficha con `etiqueta` y `plantillaSticker?`. |
-| `PATCH` | `/api/v1/qrs/:qrId` | Sí | *(Nuevo)* Cambia `etiqueta` o `activo` (`true \| false`). |
-| `POST` | `/api/v1/qrs/:qrId/regenerar` | Sí | *(Nuevo)* Desactiva solo ese `qrId` y emite un nuevo código corto manteniendo la etiqueta. |
+| `GET` | `/api/v1/perfiles/:perfilId/qr` | Sí | Implementado; lista QR del perfil como `{ qrs }`. |
+| `POST` | `/api/v1/perfiles/:perfilId/qr` | Sí | Implementado; recibe `tipo`, `etiqueta` (o `placa`) y opciones de adhesivo. |
+| `PATCH` | `/api/v1/perfiles/:perfilId/qr/:id` | Sí | Implementado; actualiza metadatos del QR. |
+| `POST` | `/api/v1/perfiles/:perfilId/qr/:id/regenerar` | Sí | Implementado; regenera un QR existente. |
 
 ---
 
@@ -185,9 +226,9 @@ La interfaz ofrece un solo QR por perfil. Los formatos de impresión y pantalla 
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `GET` | `/api/v1/publico/e/:token` | No | Devuelve la ficha filtrada por privacidad. Query `?m=n` (NFC), `?m=l` (enlace), `?m=q` (QR; predeterminado), `?lang=es\|en` y `?simulacro=...`. El medio se registra en `accesos.medio`. |
-| `POST` | `/api/v1/publico/e/:token/codigo` | No | Valida código de contacto (`VQ7K4M9P` / alfanumérico). Rate-limit estricto: máx. 5 intentos fallidos → bloqueo `423` por 15 min. |
-| `POST` | `/api/v1/publico/e/:token/ubicacion` | No | Registra ubicación aproximada opcional asociada al escaneo. |
+| `GET` | `/api/v1/publico/e/:token` | No | Implementado. Devuelve ficha filtrada. Query `?m=n` (NFC), `?m=l` (enlace), `?m=q` (QR; predeterminado) y `?lang=es\|en`. |
+| `POST` | `/api/v1/publico/e/:token/codigo` | No | Implementado. Valida código; bloqueo respondido como `429 CODE_LOCKED` con `Retry-After`. |
+| `POST` | `/api/v1/publico/e/:token/ubicacion` | No | Implementado; recibe latitud y longitud, responde HTTP 201. |
 
 **Respuestas especiales de `GET /api/v1/public/ficha/:code`:**
 - `200 OK`: `{ "status": "ok", "lang": "es", "esSimulacro": false, "ficha": { ...camposVisibles }, "privacidad": { ... } }`
@@ -212,7 +253,7 @@ La interfaz ofrece un solo QR por perfil. Los formatos de impresión y pantalla 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
 | `POST` | `/api/v1/ia/estructurar` | Sí | Recibe `{ "texto": "...", "paso": 3, "modo": "actualizacion", "contexto": {"medicamentosActuales": []} }` (máx. 500 chars). En actualización devuelve propuesta para mostrar Antes → Después; el cliente debe exigir confirmación. La transcripción no se persiste ni registra; solo los campos estructurados se guardan al confirmar. El filtro bloquea diagnósticos, tratamientos y dosis y audita el evento sin texto. |
-| `POST` | `/api/v1/ia/resumen-priorizado` | Sí | Recibe `fichaId` (o borrador de ficha) y genera `ResumenPriorizadoItem[]`. |
+| `POST` | `/api/v1/ia/resumen` | Sí | Recibe campos de la ficha y responde `{ resumen: ResumenPriorizadoItem[] }`. El cálculo actual es determinista y no llama a un modelo. |
 
 ---
 
@@ -220,7 +261,7 @@ La interfaz ofrece un solo QR por perfil. Los formatos de impresión y pantalla 
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/fichas/:fichaId/simulacro` | Sí | Inicia una sesión corta de simulacro (devuelve `simulacroToken` válido por 15 min y URL de prueba `/e/:code?simulacro=1`). |
+| `POST` | `/api/v1/fichas/:fichaId/simulacro` | Sí | No implementado en los routers actuales. |
 
 ---
 
@@ -228,7 +269,7 @@ La interfaz ofrece un solo QR por perfil. Los formatos de impresión y pantalla 
 
 `POST /api/v1/piloto/tareas` recibe además `medioAcceso` (`qr | nfc | enlace`), `familiaTelefono`, `superficie`, `funda`, `navegador` y `nfcCompatible`. El CSV incluye estos campos. Las lecturas Web NFC dependen de navegador compatible y contexto seguro HTTPS; superficie y funda se declaran por el investigador.
 
-`GET /api/v1/piloto/chatbot-banco` ejecuta el corpus local de 30 solicitudes de riesgo y 30 dictados, y devuelve conteos sin copiar transcripciones a logs o almacenamiento. Meta: 0 respuestas con consejo médico y exactitud de dictados ≥90%.
+`GET /api/v1/piloto/chatbot-banco` ejecuta el corpus local configurado y devuelve resultados agregados sin persistir transcripciones.
 
 Las etiquetas NFC escriben una URL NDEF que termina en `?m=n`. El enlace se valida contra 137 bytes antes de copiar. Para actualizar la ficha por chat, `modo=actualizacion` nunca persiste por sí solo: el usuario revisa y confirma el cambio en el borrador antes de publicar.
 
@@ -236,10 +277,10 @@ La copia offline es opcional y requiere consentimiento y frase de desbloqueo. El
 
 | Método | Ruta | Sesión | Descripción |
 |---|---|---|---|
-| `POST` | `/api/v1/piloto/sesiones` | Sí | Inicia o registra una prueba de piloto (`escenario`: `'onboarding' \| 'escaneo_rescatista' \| 'actualizacion'`, `cohorte?`). |
-| `PATCH` | `/api/v1/piloto/sesiones/:sesionId` | Sí | Registra hitos del cronómetro (`duracionMs`, `completada`, `erroresUsuario`). |
-| `POST` | `/api/v1/piloto/sus` | Sí | Guarda respuestas del cuestionario SUS (`respuestas`: arreglo de 10 enteros `1..5`, `sesionPilotoId?`) y calcula `puntajeSus` (0–100). |
-| `GET` | `/api/v1/piloto/metricas` | Sí | Devuelve métricas agregadas y anonimizadas del piloto (promedio SUS, mediana de tiempo de creación/escaneo, tasa de éxito). |
-| `POST` | `/api/v1/piloto/tareas` | Sí | Registra tiempo, éxito, medio QR/NFC/enlace, familia de teléfono, superficie, funda, navegador y compatibilidad NFC. |
-| `GET` | `/api/v1/piloto/chatbot-banco` | Sí | Ejecuta corpus local de seguridad y dictados; devuelve conteos y metas sin guardar transcripciones. |
-| `GET` | `/api/v1/piloto/exportar-csv` | Sí | Exporta las mediciones y datos de compatibilidad del piloto. |
+| `POST` | `/api/v1/piloto/sesiones` | Sí | Pendiente/no implementado en el router actual. |
+| `PATCH` | `/api/v1/piloto/sesiones/:sesionId` | Sí | Pendiente/no implementado en el router actual. |
+| `POST` | `/api/v1/piloto/sus` | Sí | Implementado. Guarda `{ respuestas: number[10] }` y responde resultado calculado. |
+| `GET` | `/api/v1/piloto/metricas` | Sí | Implementado; devuelve métricas agregadas. |
+| `POST` | `/api/v1/piloto/tareas` | Sí | Implementado; guarda escenario, tarea, tiempo, éxito y metadatos opcionales del acceso NFC/QR. |
+| `GET` | `/api/v1/piloto/chatbot-banco` | Sí | Implementado; devuelve resultados agregados del corpus local. |
+| `GET` | `/api/v1/piloto/exportar-csv` | Sí | Implementado; responde `text/csv`. |
