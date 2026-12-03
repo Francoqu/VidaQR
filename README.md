@@ -1,4 +1,4 @@
-# VidaQR
+# VidaQR  #Falta cambiar el nombre  
 
 Ficha médica de emergencia en código QR para vehículos, cascos, billeteras y celulares (Ecuador).
 
