@@ -17,13 +17,6 @@ Mapa de rutas completo: [`docs/mapa-rutas.md`](docs/mapa-rutas.md). Contrato de 
 
 
 
-### Cosas que faltan 
-    Todo lo de el agente para la informacin de qr 
-    Login con google(Al final eso )
-    Encuestas todo eso, aun no esta 
-    Lo de la cedula es opcional voy a usar un api pero eso configuro luego 
-    Al final ya limpio todo el proyeto y borro la basura 
-
 
 
 
